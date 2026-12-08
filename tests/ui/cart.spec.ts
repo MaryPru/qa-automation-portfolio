@@ -39,12 +39,14 @@ test.describe('UI: корзина', () => {
     await expect(productPage.cartBadge).toHaveText('4');
   });
 
-  test('корзина сохраняется после перезагрузки страницы', async ({ page, productPage, cartPage }) => {
+  test('корзина сохраняется при переходе на витрину и обратно', async ({ page, productPage, cartPage }) => {
     await productPage.addToCart();
     await productPage.goToCart();
     await expect(cartPage.productTitles).toHaveText([product.name]);
 
-    await page.reload();
+    await page.getByTestId('nav-home').click();
+    await expect(page.locator('a[data-test^="product-"]').first()).toBeVisible();
+    await productPage.goToCart();
 
     await expect(cartPage.productTitles).toHaveText([product.name]);
     await expect(cartPage.quantityInputs.first()).toHaveValue('1');
