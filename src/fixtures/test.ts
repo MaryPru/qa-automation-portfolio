@@ -14,7 +14,6 @@ interface Fixtures {
   productPage: ProductPage;
   cartPage: CartPage;
   loginPage: LoginPage;
-  failedRequests: void;
 }
 
 export const test = base.extend<Fixtures>({
@@ -38,25 +37,22 @@ export const test = base.extend<Fixtures>({
     await use(access_token);
   },
 
-  failedRequests: [
-    async ({ page }, use, testInfo) => {
-      const failed: string[] = [];
-      page.on('response', (r) => {
-        if (r.status() >= 400) {
-          const mitigated = r.headers()['cf-mitigated'];
-          failed.push(`${r.status()} ${r.request().method()} ${r.url()}${mitigated ? ` cf-mitigated=${mitigated}` : ''}`);
-        }
-      });
-      page.on('requestfailed', (r) => failed.push(`FAILED ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ''}`));
-      await use();
-      if (testInfo.status !== testInfo.expectedStatus && failed.length) {
-        const report = failed.join('\n');
-        await testInfo.attach('failed-requests', { body: report, contentType: 'text/plain' });
-        console.log(`[failed requests] ${testInfo.title}\n${report}`);
+  page: async ({ page }, use, testInfo) => {
+    const failed: string[] = [];
+    page.on('response', (r) => {
+      if (r.status() >= 400) {
+        const mitigated = r.headers()['cf-mitigated'];
+        failed.push(`${r.status()} ${r.request().method()} ${r.url()}${mitigated ? ` cf-mitigated=${mitigated}` : ''}`);
       }
-    },
-    { auto: true },
-  ],
+    });
+    page.on('requestfailed', (r) => failed.push(`FAILED ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ''}`));
+    await use(page);
+    if (testInfo.status !== testInfo.expectedStatus && failed.length) {
+      const report = failed.join('\n');
+      await testInfo.attach('failed-requests', { body: report, contentType: 'text/plain' });
+      console.log(`[failed requests] ${testInfo.title}\n${report}`);
+    }
+  },
 
   homePage: async ({ page }, use) => use(new HomePage(page)),
   productPage: async ({ page }, use) => use(new ProductPage(page)),

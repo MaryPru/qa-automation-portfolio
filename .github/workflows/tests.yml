@@ -9,10 +9,10 @@ on:
     - cron: '0 6 * * 1'
 
 jobs:
-  ui-api:
-    name: UI + API (публичный демо-стенд)
+  api-public:
+    name: API (публичный демо-стенд)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     env:
       USER_EMAIL: ${{ vars.USER_EMAIL }}
       USER_PASSWORD: ${{ secrets.USER_PASSWORD }}
@@ -23,23 +23,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - run: npm run typecheck
-      - run: npx playwright test --project=api --project=ui
+      - run: npx playwright test --project=api
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report-ui-api
+          name: playwright-report-api-public
           path: playwright-report/
           retention-days: 14
 
-  api-db:
-    name: API + SQL (локальный стенд в Docker)
+  local-stand:
+    name: UI + API + SQL (локальный стенд в Docker)
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       SPRINT: sprint5
       DISABLE_LOGGING: 'true'
+      BASE_URL: http://localhost:4200
       API_URL: http://localhost:8091
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
@@ -55,13 +55,13 @@ jobs:
         with:
           repository: testsmith-io/practice-software-testing
           path: toolshop
-      - name: Start API + MariaDB
+      - name: Start containers
         working-directory: toolshop
-        run: docker compose -f docker-compose.yml up -d mariadb laravel-api web
+        run: docker compose -f docker-compose.yml up -d --force-recreate
       - name: Install API dependencies
         working-directory: toolshop
         run: |
-          sleep 20
+          sleep 30
           docker compose -f docker-compose.yml exec -T -u root laravel-api \
             composer install --no-dev --optimize-autoloader --ignore-platform-req=ext-ffi
           docker compose -f docker-compose.yml exec -T -u root laravel-api \
@@ -88,10 +88,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright test --project=api --project=db
+      - run: npx playwright install --with-deps chromium
+      - name: Wait for UI
+        working-directory: toolshop
+        run: |
+          for i in $(seq 1 90); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4200)" = "200" ]; then exit 0; fi
+            sleep 5
+          done
+          docker compose -f docker-compose.yml logs --tail 80 angular-ui
+          exit 1
+      - run: npx playwright test
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report-api-db
+          name: playwright-report-local-stand
           path: playwright-report/
           retention-days: 14
