@@ -17,15 +17,15 @@ jobs:
       USER_EMAIL: ${{ vars.USER_EMAIL }}
       USER_PASSWORD: ${{ secrets.USER_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npx playwright test --project=api
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report-api-public
@@ -49,9 +49,9 @@ jobs:
       USER_EMAIL: customer2@practicesoftwaretesting.com
       USER_PASSWORD: welcome01
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Checkout Toolshop (тестируемое приложение)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: testsmith-io/practice-software-testing
           path: toolshop
@@ -83,7 +83,7 @@ jobs:
           code=$(curl -s -o /tmp/products.json -w '%{http_code}' -H 'Accept: application/json' 'http://localhost:8091/products?page=1')
           echo "GET /products -> $code"
           if [ "$code" != "200" ]; then head -c 2000 /tmp/products.json; exit 1; fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -99,7 +99,7 @@ jobs:
           docker compose -f docker-compose.yml logs --tail 80 angular-ui
           exit 1
       - run: npx playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report-local-stand
