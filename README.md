@@ -16,38 +16,54 @@
 
 ## Быстрый старт
 
-Нужен только Node.js 20+. Docker и база данных **не требуются** - UI- и API-тесты идут на публичный демо-стенд.
+Нужен только Node.js 20+. Docker и база данных **не требуются**: UI- и API-тесты идут на публичный демо-стенд.
 
 ```bash
+git clone https://github.com/MaryPru/qa-automation-portfolio.git
+cd qa-automation-portfolio
 npm ci
 npx playwright install chromium
+cp .env.example .env
 npm test
 ```
 
-Тесты с авторизацией (`@auth`) включаются, когда заданы учётные данные демо-покупателя:
+Ожидаемый результат: `39 passed, 14 skipped`. Пропущенные 14 - это SQL-проверки, им нужна база (см. ниже).
 
-```bash
-cp .env.example .env
-```
+`cp .env.example .env` включает 4 теста со входом покупателя (`@auth`). Без файла `.env` они пропускаются, остальные работают.
+
+## Запуск по частям
 
 | Команда | Что делает |
 |---------|------------|
 | `npm test` | все тесты |
 | `npm run test:api` | только API |
-| `npm run test:ui` | только UI (headless) |
+| `npm run test:ui` | только UI, браузер скрыт |
 | `npm run test:headed` | UI с открытым браузером |
 | `npm run test:db` | только SQL-проверки |
-| `npm run report` | открыть HTML-отчёт Playwright |
-| `npm run allure:generate && npm run allure:open` | собрать и открыть Allure-отчёт |
+| `npx playwright test tests/api/cart.spec.ts` | один файл |
+| `npx playwright test -g "дубль"` | тесты, в названии которых есть слово |
+| `npx playwright test --grep @auth` | тесты с тегом |
+| `npx playwright test --ui` | интерактивный режим Playwright |
 | `npm run typecheck` | проверка типов |
+
+## Отчёты
+
+Отчёты создаются после каждого запуска тестов.
+
+| Отчёт | Команда | Что внутри |
+|-------|---------|------------|
+| Playwright HTML | `npm run report` | список тестов, шаги, время, для упавших - скриншот, видео и trace |
+| Allure | `npm run allure:generate`, затем `npm run allure:open` | сводка, графики, группировка по наборам |
+
+Trace упавшего теста (пошаговая запись с состоянием страницы) открывается прямо из HTML-отчёта или командой `npx playwright show-trace <путь к trace.zip>` - путь печатается в терминале при падении.
 
 ## SQL-проверки
 
 У публичного стенда доступа к базе нет, поэтому тесты `@db` включаются, только когда задан `DB_HOST`, и работают с локальной копией Toolshop.
 
-**Без установки чего-либо:** эти тесты выполняются в GitHub Actions (job `API + SQL`) - результат виден во вкладке Actions репозитория.
+**Без установки чего-либо:** эти тесты выполняются в GitHub Actions, задание "API + SQL". Результат виден во вкладке Actions репозитория.
 
-**Локально (нужен Docker):**
+**Локально** нужен Docker Desktop. Копию Toolshop поднимаем в соседней папке:
 
 ```bash
 git clone https://github.com/testsmith-io/practice-software-testing.git toolshop
@@ -57,7 +73,23 @@ docker compose -f docker-compose.yml exec -T -u root laravel-api composer instal
 docker compose -f docker-compose.yml exec -T laravel-api php artisan migrate:refresh --seed
 ```
 
-Затем в `.env` этого проекта раскомментировать блок с `API_URL=http://localhost:8091` и `DB_*` и запустить `npm run test:api && npm run test:db`.
+Проверка, что стенд поднялся: `http://localhost:8091/status` отдаёт JSON с `"app_name":"Toolshop"`.
+
+Запуск тестов из папки этого проекта:
+
+```bash
+API_URL=http://localhost:8091 DB_HOST=127.0.0.1 npx playwright test --project=api --project=db
+```
+
+Ожидаемый результат: `40 passed`. Переменные заданы в команде, поэтому `.env` менять не нужно. Параметры подключения к базе по умолчанию: порт `3306`, пользователь `root`, пароль `root`, база `toolshop`; их можно переопределить переменными `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`.
+
+Остановить стенд: `docker compose -f docker-compose.yml down` в папке `toolshop`.
+
+## CI
+
+Тесты запускаются в GitHub Actions при каждом push, в pull request, вручную и раз в неделю. HTML-отчёт каждого задания сохраняется в артефактах запуска.
+
+Чтобы в задании "UI + API" выполнялись тесты `@auth`, в настройках репозитория (Settings -> Secrets and variables -> Actions) нужны переменная `USER_EMAIL` и секрет `USER_PASSWORD` со значениями из `.env.example`.
 
 ## Структура
 
@@ -91,5 +123,6 @@ docker compose -f docker-compose.yml exec -T laravel-api php artisan migrate:ref
 
 ## Что стоит знать о стенде
 
+- База публичного стенда периодически пересоздаётся, идентификаторы товаров при этом меняются. Поэтому в тестах нет захардкоженных id.
 - Без заголовка `Accept: application/json` API отвечает на ошибку валидации редиректом `302` вместо `422` - клиент всегда передаёт этот заголовок.
 - Витрина запрашивает список товаров HTTP-методом `QUERY` (параметры в теле), поэтому ожидание в Page Object привязано к пути запроса, а не к query-строке.
