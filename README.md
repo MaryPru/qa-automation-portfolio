@@ -70,6 +70,7 @@ git clone https://github.com/testsmith-io/practice-software-testing.git toolshop
 cd toolshop
 docker compose -f docker-compose.yml up -d mariadb laravel-api web
 docker compose -f docker-compose.yml exec -T -u root laravel-api composer install --no-dev --optimize-autoloader --ignore-platform-req=ext-ffi
+docker compose -f docker-compose.yml exec -T -u root laravel-api sh -c "chown -R www-data /var/www && chmod 777 /var/www"
 docker compose -f docker-compose.yml exec -T laravel-api php artisan migrate:refresh --seed
 ```
 
