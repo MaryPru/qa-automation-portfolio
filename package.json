@@ -1,0 +1,26 @@
+{
+  "name": "qa-automation-portfolio",
+  "version": "1.0.0",
+  "description": "QA Automation portfolio: UI, API and SQL tests for the Toolshop demo store (Playwright + TypeScript)",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=ui",
+    "test:db": "playwright test --project=db",
+    "test:headed": "playwright test --project=ui --headed",
+    "typecheck": "tsc",
+    "report": "playwright show-report",
+    "allure:generate": "allure generate allure-results -o allure-report",
+    "allure:open": "allure open allure-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "allure": "^3.33.0",
+    "allure-playwright": "^3.16.0",
+    "dotenv": "^18.0.10",
+    "mysql2": "^3.26.1",
+    "typescript": "^5.5.3"
+  },
+  "private": true
+}

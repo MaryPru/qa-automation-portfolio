@@ -1,0 +1,11 @@
+node_modules/
+.env
+test-results/
+playwright-report/
+allure-results/
+allure-report/
+blob-report/
+.DS_Store
+.idea/
+.vscode/
+npm-debug.log*

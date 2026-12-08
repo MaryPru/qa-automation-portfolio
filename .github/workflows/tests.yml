@@ -1,0 +1,91 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+jobs:
+  ui-api:
+    name: UI + API (публичный демо-стенд)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      USER_EMAIL: ${{ vars.USER_EMAIL }}
+      USER_PASSWORD: ${{ secrets.USER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npx playwright test --project=api --project=ui
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-ui-api
+          path: playwright-report/
+          retention-days: 14
+
+  api-db:
+    name: API + SQL (локальный стенд в Docker)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      SPRINT: sprint5
+      DISABLE_LOGGING: 'true'
+      API_URL: http://localhost:8091
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: toolshop
+      USER_EMAIL: customer2@practicesoftwaretesting.com
+      USER_PASSWORD: welcome01
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout Toolshop (тестируемое приложение)
+        uses: actions/checkout@v4
+        with:
+          repository: testsmith-io/practice-software-testing
+          path: toolshop
+      - name: Start API + MariaDB
+        working-directory: toolshop
+        run: docker compose -f docker-compose.yml up -d mariadb laravel-api web
+      - name: Install API dependencies
+        working-directory: toolshop
+        run: |
+          sleep 20
+          docker compose -f docker-compose.yml exec -T -u root laravel-api \
+            composer install --no-dev --optimize-autoloader --ignore-platform-req=ext-ffi
+      - name: Wait for MariaDB
+        working-directory: toolshop
+        run: |
+          for i in $(seq 1 30); do
+            docker compose -f docker-compose.yml exec -T mariadb mysqladmin ping -h localhost -u root -proot --silent && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Migrate and seed database
+        working-directory: toolshop
+        run: docker compose -f docker-compose.yml exec -T laravel-api php artisan migrate:refresh --seed
+      - name: API smoke check
+        run: curl --fail --retry 10 --retry-delay 3 --retry-all-errors http://localhost:8091/status
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright test --project=api --project=db
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-api-db
+          path: playwright-report/
+          retention-days: 14
